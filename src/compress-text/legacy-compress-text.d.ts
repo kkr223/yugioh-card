@@ -80,6 +80,7 @@ export class LegacyCompressText extends Group<import('leafer-unified').IGroupInp
      * 2. 显式换行符。
      * 3. noCompressText 中的特殊字符。
      * 4. ruby 标记与 rt 文本拆分。
+     * 5. 反引号包裹的不可自动拆行文本。
      *
      * 返回结果中的每一项都是一个 itemList，itemList 由 ruby/rt 成对结构组成，
      * 后续布局、压缩和注音定位都基于这份解析结果展开。
@@ -119,6 +120,8 @@ export class LegacyCompressText extends Group<import('leafer-unified').IGroupInp
      * @returns {number} 左右补白总和。
      */
     getPaddingWidth(ruby: object): number;
+    /** 获取当前行压缩后的注音补白，保留原始补白供下次重排使用。 */
+    getRubyPadding(ruby: any, side: any): number;
     /**
      * 判断一个 item 是否允许进入超宽回退切段逻辑。
      *
@@ -518,6 +521,8 @@ export class LegacyCompressText extends Group<import('leafer-unified').IGroupInp
      * 重置布局过程中的游标状态。
      */
     resetLayoutPosition(): void;
+    currentLineRubyList: any[] | undefined;
+    wrapAfterNoBreak: boolean | undefined;
     /**
      * 判断当前 itemList 在当前位置是否需要换到下一行。
      *
@@ -538,6 +543,8 @@ export class LegacyCompressText extends Group<import('leafer-unified').IGroupInp
         ruby: object;
         rt: object;
     }>): void;
+    /** 将当前行及即将放入的不可拆行文本一起横向压缩。 */
+    compressLineForNoBreak(itemList: any): boolean;
     /**
      * 布局一个 itemList。
      *

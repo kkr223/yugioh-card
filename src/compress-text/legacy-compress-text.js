@@ -1,21 +1,21 @@
 import { isBrowser as e } from "../utils/index.js";
-import { splitBreakWordWithBracket as t } from "./split-break-word.js";
+import { parseTextItems as t } from "./parse-text.js";
 import { Group as n, Text as r } from "leafer-unified";
 //#region packages/src/compress-text/legacy-compress-text.js
-var i = /(\[[^\[\]()]*\([^\[\]()]*\)])/g, a = /^\[([^\[\]()]+)\(([^\[\]()]*)\)]$/, o = 1.15, s = "●①②③④⑤⑥⑦⑧⑨⑩", c = .5, l = .01, u = .7, d = .9, f = .6, p = 5, m = [
+var i = 1.15, a = .5, o = .01, s = .7, c = .9, l = .6, u = 5, d = [
 	0,
 	.4,
 	.55,
 	.6,
 	.75
-], h = "rgba(0, 0, 0, 0.6)", g = .025, _ = .015, v = .025, y = class extends n {
+], f = "rgba(0, 0, 0, 0.6)", p = .025, m = .015, h = .025, g = class extends n {
 	constructor(t = {}) {
 		super(), this.parseList = [], this.flatItemList = [], this.newlineList = [], this.rubyList = [], this.rubyLineMap = /* @__PURE__ */ new Map(), this.currentX = 0, this.currentY = 0, this.currentLine = 0, this.textScale = 1, this.firstLineTextScale = 1, this.isSmallSize = !1, this.group = null, this.needCompressTwice = !1, this.bounds = {}, this.defaultData = {
 			text: "",
 			fontFamily: "ygo-sc",
 			fontSize: 24,
 			fontWeight: "normal",
-			lineHeight: o,
+			lineHeight: i,
 			letterSpacing: 0,
 			wordSpacing: 0,
 			firstLineCompress: !1,
@@ -30,7 +30,7 @@ var i = /(\[[^\[\]()]*\([^\[\]()]*\)])/g, a = /^\[([^\[\]()]+)\(([^\[\]()]*)\)]$
 			rtFontFamily: "ygo-tip",
 			rtFontSize: 13,
 			rtFontWeight: "bold",
-			rtLineHeight: o,
+			rtLineHeight: i,
 			rtLetterSpacing: 0,
 			rtTop: -9,
 			rtColor: "black",
@@ -61,26 +61,7 @@ var i = /(\[[^\[\]()]*\([^\[\]()]*\)])/g, a = /^\[([^\[\]()]+)\(([^\[\]()]*)\)]$
 		this.set(Object.assign({}, this.defaultData, e));
 	}
 	getParseList() {
-		let e = [], n = !1;
-		return String(this.text).trimEnd().split(RegExp(`(<b>|</b>|\n|[${s}])`)).filter((e) => e).forEach((r) => {
-			if (r === "<b>") {
-				n = !0;
-				return;
-			}
-			if (r === "</b>") {
-				n = !1;
-				return;
-			}
-			t(r).forEach((t) => {
-				let r = [];
-				t.split(i).filter((e) => e).forEach((e) => {
-					let t = e, i = "", o = e.match(a);
-					o && (t = o[1], i = o[2]);
-					let s = this.createTextItem(t, i, n);
-					r.push(s);
-				}), e.push(r);
-			});
-		}), e;
+		return t(this.text, (e, t, n) => this.createTextItem(e, t, n));
 	}
 	getNewlineList() {
 		let e = [[]], t = 0;
@@ -93,10 +74,13 @@ var i = /(\[[^\[\]()]*\([^\[\]()]*\)])/g, a = /^\[([^\[\]()]+)\(([^\[\]()]*)\)]$
 		return this.isSmallSize ? this.smallFontSize : this.fontSize;
 	}
 	getPaddingWidth(e) {
-		return (e.paddingLeft || 0) + (e.paddingRight || 0);
+		return this.getRubyPadding(e, "paddingLeft") + this.getRubyPadding(e, "paddingRight");
+	}
+	getRubyPadding(e, t) {
+		return (e[t] || 0) * (e.lineScale ?? 1);
 	}
 	isSplittablePlainTextItem(e) {
-		return !e.rt.text && e.ruby.text !== "\n" && Array.from(e.ruby.text).length > 1;
+		return !e.ruby.noBreak && !e.rt.text && e.ruby.text !== "\n" && Array.from(e.ruby.text).length > 1;
 	}
 	resetCompressionState() {
 		this.textScale = 1, this.firstLineTextScale = 1, this.isSmallSize = !1, this.needCompressTwice = !1;
@@ -240,10 +224,10 @@ var i = /(\[[^\[\]()]*\([^\[\]()]*\)])/g, a = /^\[([^\[\]()]+)\(([^\[\]()]*)\)]$
 		let e = this.rubyList[this.rubyList.length - 1];
 		if (this.doesOverflowHeight(e)) {
 			if (this.reachedSingleLineHeightLimit(e)) return;
-			let t = c, n = 0, r = this.textScale;
+			let t = a, n = 0, r = this.textScale;
 			for (; t > 0 && (t = (n + r) / 2, this.textScale = t, this.updateTextScale(), !this.reachedSingleLineHeightLimit(e));) {
 				let i = this.doesOverflowHeight(e);
-				if (i ? r = t : n = t, !i && r - n <= l) if (this.autoSmallSize && t < u && this.fontScale <= 1 && !this.isSmallSize) this.isSmallSize = !0, this.updateFontSize(), t = c, n = 0, r = 1;
+				if (i ? r = t : n = t, !i && r - n <= o) if (this.autoSmallSize && t < s && this.fontScale <= 1 && !this.isSmallSize) this.isSmallSize = !0, this.updateFontSize(), t = a, n = 0, r = 1;
 				else break;
 			}
 		}
@@ -252,7 +236,7 @@ var i = /(\[[^\[\]()]*\([^\[\]()]*\)])/g, a = /^\[([^\[\]()]+)\(([^\[\]()]*)\)]$
 		return this.textScale < 1 || ["center", "right"].includes(this.textAlign) || this.textJustifyLast ? this.currentLine + 1 : this.currentLine;
 	}
 	getLineRemainWidth(e) {
-		let t = e[e.length - 1], n = t.rubyLeaf, r = t.paddingRight || 0;
+		let t = e[e.length - 1], n = t.rubyLeaf, r = this.getRubyPadding(t, "paddingRight");
 		return this.width - n.x - t.width - r;
 	}
 	offsetRubyLine(e, t) {
@@ -306,11 +290,11 @@ var i = /(\[[^\[\]()]*\([^\[\]()]*\)])/g, a = /^\[([^\[\]()]+)\(([^\[\]()]*)\)]$
 	updateItemRubyScale(e, t, n) {
 		e.forEach((e) => {
 			let r = e.ruby;
-			this.firstLineCompress && t === 0 ? this.updateRubyScale(r, this.firstLineTextScale) : !s.includes(r.text) && n ? this.updateRubyScale(r, this.textScale) : this.updateRubyScale(r, 1);
+			r.lineScale = 1, this.firstLineCompress && t === 0 ? this.updateRubyScale(r, this.firstLineTextScale) : !"●①②③④⑤⑥⑦⑧⑨⑩".includes(r.text) && n ? this.updateRubyScale(r, this.textScale) : this.updateRubyScale(r, 1);
 		});
 	}
 	resetLayoutPosition() {
-		this.currentX = 0, this.currentY = 0, this.currentLine = 0;
+		this.currentX = 0, this.currentY = 0, this.currentLine = 0, this.currentLineRubyList = [], this.wrapAfterNoBreak = !1;
 	}
 	shouldWrapItemList(e, t) {
 		let n = e.some((e) => e.ruby.text === "\n"), r = this.width && this.currentX && this.currentX + t > this.width;
@@ -321,10 +305,21 @@ var i = /(\[[^\[\]()]*\([^\[\]()]*\)])/g, a = /^\[([^\[\]()]+)\(([^\[\]()]*)\)]$
 			this.positionRuby(e.ruby);
 		});
 	}
+	compressLineForNoBreak(e) {
+		let t = this.currentX + this.getItemWidth(e);
+		if (!this.width || t <= this.width) return !1;
+		let n = this.width / t;
+		return this.currentLineRubyList.forEach((e) => {
+			e.rubyLeaf.x *= n;
+		}), [...this.currentLineRubyList, ...e.map((e) => e.ruby)].forEach((e) => {
+			e.lineScale *= n, this.updateRubyScale(e, e.rubyLeaf.scaleX * n);
+		}), this.currentX *= n, !0;
+	}
 	layoutItemList(e, t, n) {
-		this.updateItemRubyScale(e, t, n);
-		let r = this.getItemWidth(e);
-		this.shouldWrapItemList(e, r) && this.addLine(), this.positionItemListRuby(e);
+		let r = e.some((e) => e.ruby.text === "\n");
+		this.wrapAfterNoBreak && !r && this.addLine(), this.wrapAfterNoBreak = !1, this.updateItemRubyScale(e, t, n);
+		let i = this.getItemWidth(e);
+		e.some((e) => e.ruby.noBreak) ? this.wrapAfterNoBreak = this.compressLineForNoBreak(e) : this.shouldWrapItemList(e, i) && this.addLine(), this.positionItemListRuby(e);
 	}
 	layoutNewlineItems(e, t) {
 		let n = t === this.newlineList.length - 1;
@@ -346,25 +341,25 @@ var i = /(\[[^\[\]()]*\([^\[\]()]*\)])/g, a = /^\[([^\[\]()]+)\(([^\[\]()]*)\)]$
 		}), this.updateTextScale();
 	}
 	positionRuby(e) {
-		let t = e.paddingLeft || 0, n = e.paddingRight || 0, r = e.rubyLeaf;
-		r.x = this.currentX + t, r.y = this.currentY, this.currentX += e.width + t + n, e.line = e.text === "\n" ? this.currentLine - 1 : this.currentLine;
+		let t = this.getRubyPadding(e, "paddingLeft"), n = this.getRubyPadding(e, "paddingRight"), r = e.rubyLeaf;
+		r.x = this.currentX + t, r.y = this.currentY, this.currentX += e.width + t + n, e.line = e.text === "\n" ? this.currentLine - 1 : this.currentLine, e.text !== "\n" && this.currentLineRubyList.push(e);
 	}
 	addLine() {
 		this.removeLineLastSpace(this.currentLine);
 		let e = this.getCurrentFontSize();
-		this.currentX = 0, this.currentY += e * this.lineHeight * this.fontScale, this.currentLine++;
+		this.currentX = 0, this.currentY += e * this.lineHeight * this.fontScale, this.currentLine++, this.currentLineRubyList = [];
 	}
 	removeLineLastSpace(e) {
 		for (let t = this.rubyList.length - 1; t >= 0; t--) {
 			let n = this.rubyList[t];
 			if (n.line !== e) continue;
 			if (n.text !== " ") break;
-			let r = n.rubyLeaf, i = n.paddingLeft || 0, a = n.paddingRight || 0;
+			let r = n.rubyLeaf, i = this.getRubyPadding(n, "paddingLeft"), a = this.getRubyPadding(n, "paddingRight");
 			this.currentX -= n.width + i + a, r.destroy(), n.line = -1;
 		}
 	}
 	getRtLayoutContext(e) {
-		let t = e.ruby, n = e.rt, r = t.rubyLeaf, i = n.rtLeaf, a = t.paddingLeft || 0, o = t.paddingRight || 0;
+		let t = e.ruby, n = e.rt, r = t.rubyLeaf, i = n.rtLeaf, a = this.getRubyPadding(t, "paddingLeft"), o = this.getRubyPadding(t, "paddingRight");
 		return {
 			ruby: t,
 			rt: n,
@@ -387,19 +382,19 @@ var i = /(\[[^\[\]()]*\([^\[\]()]*\)])/g, a = /^\[([^\[\]()]+)\(([^\[\]()]*)\)]$
 		e.rtLeaf.scaleX = this.rtFontScaleX;
 	}
 	stretchRtLetterSpacing(e) {
-		let { ruby: t, rt: n, rtLeaf: r, rubyWidth: i } = e, a = this.fontSize - this.rtFontSize / 2, o = (i * d - n.width) / (n.text.length - 1);
+		let { ruby: t, rt: n, rtLeaf: r, rubyWidth: i } = e, a = this.fontSize - this.rtFontSize / 2, o = (i * c - n.width) / (n.text.length - 1);
 		r.letterSpacing = Math.min(o, a), r.x += r.letterSpacing / 2;
 	}
 	compressRtToRubyWidth(e) {
 		let { ruby: t, rt: n, rtLeaf: r, rubyWidth: i } = e;
-		if (i / n.width < f) {
-			let e = f * n.width - i;
-			r.scaleX = f, t.paddingLeft = Math.min(e / 2, p), t.paddingRight = Math.min(e / 2, p), this.needCompressTwice = !0;
+		if (i / n.width < l) {
+			let e = l * n.width - i;
+			r.scaleX = l, t.paddingLeft = Math.min(e / 2, u), t.paddingRight = Math.min(e / 2, u), this.needCompressTwice = !0;
 		} else r.scaleX = i / n.width;
 	}
 	applyRtWidthStrategy(e) {
 		let { ruby: t, rt: n } = e;
-		this.rtFontScaleX === 1 ? n.width / e.rubyWidth < d && t.text.length > 1 ? this.stretchRtLetterSpacing(e) : n.width > e.rubyWidth && this.compressRtToRubyWidth(e) : this.applyRtScaleXOverride(e);
+		this.rtFontScaleX === 1 ? n.width / e.rubyWidth < c && t.text.length > 1 ? this.stretchRtLetterSpacing(e) : n.width > e.rubyWidth && this.compressRtToRubyWidth(e) : this.applyRtScaleXOverride(e);
 	}
 	positionRt(e) {
 		let t = this.getRtLayoutContext(e);
@@ -414,35 +409,35 @@ var i = /(\[[^\[\]()]*\([^\[\]()]*\)])/g, a = /^\[([^\[\]()]+)\(([^\[\]()]*)\)]$
 						type: "linear",
 						stops: [
 							{
-								offset: m[0],
+								offset: d[0],
 								color: this.gradientColor1
 							},
 							{
-								offset: m[1],
+								offset: d[1],
 								color: this.gradientColor2
 							},
 							{
-								offset: m[2],
+								offset: d[2],
 								color: this.gradientColor2
 							},
 							{
-								offset: m[3],
+								offset: d[3],
 								color: this.gradientColor1
 							},
 							{
-								offset: m[4],
+								offset: d[4],
 								color: this.gradientColor2
 							}
 						]
 					},
-					stroke: this.gradientStroke ? h : null,
-					strokeWidth: this.gradientStroke ? e * g * this.fontScale : 0,
+					stroke: this.gradientStroke ? f : null,
+					strokeWidth: this.gradientStroke ? e * p * this.fontScale : 0,
 					strokeAlign: "outside",
 					shadow: {
-						blur: e * _ * this.fontScale,
+						blur: e * m * this.fontScale,
 						x: 0,
-						y: e * v * this.fontScale,
-						color: h
+						y: e * h * this.fontScale,
+						color: f
 					}
 				});
 			});
@@ -453,10 +448,10 @@ var i = /(\[[^\[\]()]*\([^\[\]()]*\)])/g, a = /^\[([^\[\]()]+)\(([^\[\]()]*)\)]$
 			width: 0,
 			height: 0
 		}, this.rubyLineMap.forEach((e) => {
-			let t = e[e.length - 1], n = t.rubyLeaf, r = t.paddingRight || 0;
+			let t = e[e.length - 1], n = t.rubyLeaf, r = this.getRubyPadding(t, "paddingRight");
 			this.bounds.width = Math.max(this.bounds.width, n.x + t.width + r) * this.scaleX, this.bounds.height = Math.max(this.bounds.height, n.y + t.height) * this.scaleY;
 		});
 	}
 };
 //#endregion
-export { y as LegacyCompressText };
+export { g as LegacyCompressText };

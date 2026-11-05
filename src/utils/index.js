@@ -11,7 +11,7 @@ var e = globalThis.process, t = /* @__PURE__ */ new Map(), n = /* @__PURE__ */ n
 		let n = await t.json();
 		if (!Array.isArray(n) || n.some((e) => typeof e != "string")) throw Error("Invalid font manifest");
 		let r = n.map((t) => {
-			let n = new FontFace(t, `url(${e}/${t}.woff2) format('woff2')`, { display: "swap" });
+			let n = new FontFace(t, `url(${JSON.stringify(`${e}/${encodeURIComponent(t)}.woff2`)}) format('woff2')`, { display: "swap" });
 			return document.fonts.add(n), n;
 		}), i = (await Promise.allSettled(r.map((e) => e.load()))).find((e) => e.status === "rejected");
 		if (i?.status === "rejected") throw Error("Failed to load one or more card fonts", { cause: i.reason });

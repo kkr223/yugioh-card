@@ -45,7 +45,9 @@
 
 开发环境要求：Node.js 22+，pnpm。
 
-`pnpm add yugioh-card-ts leafer leafer-unified`
+通过 GitHub 预编译标签安装，无需本地构建：
+
+`pnpm add github:kkr223/yugioh-card#package-v2.1.0 leafer leafer-unified`
 
 ### 仓库开发
 
@@ -114,6 +116,16 @@ http.createServer((req, res) => {
 [示例代码](src/components/YugiohCard.vue)
 
 ## 📖 Data 属性
+
+### 效果文本中的不拆行标记
+
+`description` 和 `pendulumDescription` 中可用一对反引号包裹同一行内不希望自动拆分的文本：
+
+```js
+description: '前面的效果文字`这段文字保持在同一行`后面的效果文字'
+```
+
+反引号不会显示在卡片上。包裹内容超出当前行剩余宽度时，会横向压缩当前行，使其完整显示到结束标记，后续文字从下一行继续；宽度足够时正常连续排版。标记内支持 `<b>...</b>` 和 `[汉(かん)]` 注音，也可使用多组标记。手动换行保留，未配对或跨越手动换行的反引号按普通文字显示。
 
 ### 游戏王
 
