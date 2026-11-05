@@ -45,7 +45,9 @@ Currently there are 5 types of cards: 🚀🚀🚀🚀🚀
 
 Requirements: Node.js 22+ and pnpm.
 
-`pnpm add yugioh-card-ts leafer leafer-unified`
+Install the prebuilt package from its GitHub tag, without a local build:
+
+`pnpm add github:kkr223/yugioh-card#package-v2.1.0 leafer leafer-unified`
 
 ### Workspace Development
 
