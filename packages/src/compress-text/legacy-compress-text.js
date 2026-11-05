@@ -17,12 +17,9 @@
  */
 import { Group, Text } from 'leafer-unified';
 import { isBrowser } from '../utils/index.ts';
-import { splitBreakWordWithBracket } from './split-break-word.js';
+import { noCompressText, parseTextItems } from './parse-text.js';
 
-const rubyTokenPattern = /(\[[^\[\]()]*\([^\[\]()]*\)])/g;
-const rubyRtPattern = /^\[([^\[\]()]+)\(([^\[\]()]*)\)]$/;
 const baseLineHeight = 1.15; // 默认正文与注音行高倍率。
-const noCompressText = '●①②③④⑤⑥⑦⑧⑨⑩'; // 不参与末行压缩的特殊字符集合。
 const compressBinarySearchStartScale = 0.5; // 高度压缩时二分搜索的初始缩放值。
 const compressBinarySearchPrecision = 0.01; // 高度压缩时二分搜索的停止精度。
 const autoSmallSizeScaleThreshold = 0.7; // autoSmallSize 触发切换到小字模式的缩放阈值。
@@ -148,6 +145,7 @@ export class LegacyCompressText extends Group {
    * 2. 显式换行符。
    * 3. noCompressText 中的特殊字符。
    * 4. ruby 标记与 rt 文本拆分。
+   * 5. 反引号包裹的不可自动拆行文本。
    *
    * 返回结果中的每一项都是一个 itemList，itemList 由 ruby/rt 成对结构组成，
    * 后续布局、压缩和注音定位都基于这份解析结果展开。
@@ -155,37 +153,7 @@ export class LegacyCompressText extends Group {
    * @returns {Array<Array<{ruby: object, rt: object}>>} 解析后的文本项列表。
    */
   getParseList() {
-    const list = [];
-    let bold = false;
-    const text = String(this.text).trimEnd();
-    // 正则的捕获圆括号不要随意修改
-    text.split(new RegExp(`(<b>|</b>|\n|[${noCompressText}])`)).filter(value => value).forEach(value => {
-      if (value === '<b>') {
-        bold = true;
-        return;
-      }
-      if (value === '</b>') {
-        bold = false;
-        return;
-      }
-      const splitList = splitBreakWordWithBracket(value);
-      splitList.forEach(value => {
-        const itemList = [];
-        value.split(rubyTokenPattern).filter(value => value).forEach(value => {
-          let rubyText = value;
-          let rtText = '';
-          const rubyRtMatch = value.match(rubyRtPattern);
-          if (rubyRtMatch) {
-            rubyText = rubyRtMatch[1];
-            rtText = rubyRtMatch[2];
-          }
-          const item = this.createTextItem(rubyText, rtText, bold);
-          itemList.push(item);
-        });
-        list.push(itemList);
-      });
-    });
-    return list;
+    return parseTextItems(this.text, (ruby, rt, bold) => this.createTextItem(ruby, rt, bold));
   }
 
   /**
@@ -230,7 +198,12 @@ export class LegacyCompressText extends Group {
    * @returns {number} 左右补白总和。
    */
   getPaddingWidth(ruby) {
-    return (ruby.paddingLeft || 0) + (ruby.paddingRight || 0);
+    return this.getRubyPadding(ruby, 'paddingLeft') + this.getRubyPadding(ruby, 'paddingRight');
+  }
+
+  /** 获取当前行压缩后的注音补白，保留原始补白供下次重排使用。 */
+  getRubyPadding(ruby, side) {
+    return (ruby[side] || 0) * (ruby.lineScale ?? 1);
   }
 
   /**
@@ -243,7 +216,7 @@ export class LegacyCompressText extends Group {
    * @returns {boolean} 是否允许按宽度切段。
    */
   isSplittablePlainTextItem(item) {
-    return !item.rt.text && item.ruby.text !== '\n' && Array.from(item.ruby.text).length > 1;
+    return !item.ruby.noBreak && !item.rt.text && item.ruby.text !== '\n' && Array.from(item.ruby.text).length > 1;
   }
 
   /**
@@ -786,7 +759,7 @@ export class LegacyCompressText extends Group {
   getLineRemainWidth(lineList) {
     const lastRuby = lineList[lineList.length - 1];
     const lastRubyLeaf = lastRuby.rubyLeaf;
-    const lastPaddingRight = lastRuby.paddingRight || 0;
+    const lastPaddingRight = this.getRubyPadding(lastRuby, 'paddingRight');
 
     return this.width - lastRubyLeaf.x - lastRuby.width - lastPaddingRight;
   }
@@ -940,6 +913,7 @@ export class LegacyCompressText extends Group {
   updateItemRubyScale(itemList, newlineIndex, lastNewline) {
     itemList.forEach(item => {
       const ruby = item.ruby;
+      ruby.lineScale = 1;
       if (this.firstLineCompress && newlineIndex === 0) {
         // 首行压缩到一行
         this.updateRubyScale(ruby, this.firstLineTextScale);
@@ -959,6 +933,8 @@ export class LegacyCompressText extends Group {
     this.currentX = 0;
     this.currentY = 0;
     this.currentLine = 0;
+    this.currentLineRubyList = [];
+    this.wrapAfterNoBreak = false;
   }
 
   /**
@@ -986,6 +962,25 @@ export class LegacyCompressText extends Group {
     });
   }
 
+  /** 将当前行及即将放入的不可拆行文本一起横向压缩。 */
+  compressLineForNoBreak(itemList) {
+    const totalWidth = this.currentX + this.getItemWidth(itemList);
+    if (!this.width || totalWidth <= this.width) {
+      return false;
+    }
+    const scale = this.width / totalWidth;
+    this.currentLineRubyList.forEach(ruby => {
+      ruby.rubyLeaf.x *= scale;
+    });
+    const lineList = [...this.currentLineRubyList, ...itemList.map(item => item.ruby)];
+    lineList.forEach(ruby => {
+      ruby.lineScale *= scale;
+      this.updateRubyScale(ruby, ruby.rubyLeaf.scaleX * scale);
+    });
+    this.currentX *= scale;
+    return true;
+  }
+
   /**
    * 布局一个 itemList。
    *
@@ -996,10 +991,17 @@ export class LegacyCompressText extends Group {
    * @param {boolean} lastNewline 当前是否最后一个显式换行分组。
    */
   layoutItemList(itemList, newlineIndex, lastNewline) {
+    const hasBreak = itemList.some(item => item.ruby.text === '\n');
+    if (this.wrapAfterNoBreak && !hasBreak) {
+      this.addLine();
+    }
+    this.wrapAfterNoBreak = false;
     this.updateItemRubyScale(itemList, newlineIndex, lastNewline);
     const itemWidth = this.getItemWidth(itemList);
 
-    if (this.shouldWrapItemList(itemList, itemWidth)) {
+    if (itemList.some(item => item.ruby.noBreak)) {
+      this.wrapAfterNoBreak = this.compressLineForNoBreak(itemList);
+    } else if (this.shouldWrapItemList(itemList, itemWidth)) {
       this.addLine();
     }
 
@@ -1061,13 +1063,16 @@ export class LegacyCompressText extends Group {
    * @param {object} ruby ruby 布局对象。
    */
   positionRuby(ruby) {
-    const paddingLeft = ruby.paddingLeft || 0;
-    const paddingRight = ruby.paddingRight || 0;
+    const paddingLeft = this.getRubyPadding(ruby, 'paddingLeft');
+    const paddingRight = this.getRubyPadding(ruby, 'paddingRight');
     const rubyLeaf = ruby.rubyLeaf;
     rubyLeaf.x = this.currentX + paddingLeft;
     rubyLeaf.y = this.currentY;
     this.currentX += ruby.width + paddingLeft + paddingRight;
     ruby.line = ruby.text === '\n' ? this.currentLine - 1 : this.currentLine;
+    if (ruby.text !== '\n') {
+      this.currentLineRubyList.push(ruby);
+    }
   }
 
   /**
@@ -1081,6 +1086,7 @@ export class LegacyCompressText extends Group {
     this.currentX = 0;
     this.currentY += fontSize * this.lineHeight * this.fontScale;
     this.currentLine++;
+    this.currentLineRubyList = [];
   }
 
   /**
@@ -1100,8 +1106,8 @@ export class LegacyCompressText extends Group {
         break;
       }
       const rubyLeaf = ruby.rubyLeaf;
-      const paddingLeft = ruby.paddingLeft || 0;
-      const paddingRight = ruby.paddingRight || 0;
+      const paddingLeft = this.getRubyPadding(ruby, 'paddingLeft');
+      const paddingRight = this.getRubyPadding(ruby, 'paddingRight');
       this.currentX -= ruby.width + paddingLeft + paddingRight;
       rubyLeaf.destroy();
       ruby.line = -1;
@@ -1121,8 +1127,8 @@ export class LegacyCompressText extends Group {
     const rt = item.rt;
     const rubyLeaf = ruby.rubyLeaf;
     const rtLeaf = rt.rtLeaf;
-    const paddingLeft = ruby.paddingLeft || 0;
-    const paddingRight = ruby.paddingRight || 0;
+    const paddingLeft = this.getRubyPadding(ruby, 'paddingLeft');
+    const paddingRight = this.getRubyPadding(ruby, 'paddingRight');
     const rubyWidth = ruby.width + paddingLeft + paddingRight;
 
     return {
@@ -1282,7 +1288,7 @@ export class LegacyCompressText extends Group {
     this.rubyLineMap.forEach(lineList => {
       const lastRuby = lineList[lineList.length - 1];
       const lastRubyLeaf = lastRuby.rubyLeaf;
-      const lastPaddingRight = lastRuby.paddingRight || 0;
+      const lastPaddingRight = this.getRubyPadding(lastRuby, 'paddingRight');
       this.bounds.width = Math.max(this.bounds.width, lastRubyLeaf.x + lastRuby.width + lastPaddingRight) * this.scaleX;
       this.bounds.height = Math.max(this.bounds.height, lastRubyLeaf.y + lastRuby.height) * this.scaleY;
     });

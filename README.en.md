@@ -115,6 +115,16 @@ http.createServer((req, res) => {
 
 ## 📖 Data Properties
 
+### Keeping effect text on one line
+
+In `description` and `pendulumDescription`, wrap text within a single input line in a pair of backticks to prevent automatic breaks inside it:
+
+```js
+description: 'Effect text before `keep this text together` and effect text after'
+```
+
+The backticks are hidden in the rendered card. If a span exceeds the remaining line width, the current line is compressed horizontally through the closing backtick, and subsequent text continues on the next line. Spans that fit flow normally. Multiple spans, `<b>...</b>` formatting and `[漢(かん)]` ruby are supported. Manual line breaks are preserved; unmatched backticks or backticks spanning a manual line break remain literal text.
+
 ### Yu-Gi-Oh!
 
 |    Property Name    |        Description        |  Type   |                                                       Options                                                       |                                                  Notes                                                  |      Default      |
