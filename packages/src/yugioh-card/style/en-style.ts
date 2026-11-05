@@ -1,7 +1,7 @@
 import { defineYugiohCardStyle } from './types.ts';
 
 export default defineYugiohCardStyle({
-  fontFamily: 'ygo-en',
+  fontFamily: '"Yu-Gi-Oh! Matrix Book"',
   name: {
     fontFamily: 'ygo-en-name',
     top: 52,
@@ -9,7 +9,7 @@ export default defineYugiohCardStyle({
     letterSpacing: 1,
   },
   spellTrap: {
-    fontFamily: 'ygo-en-race',
+    fontFamily: '"Stone Serif Sem SC ITC TT"',
     top: 254,
     fontSize: 74,
     right: 145,
@@ -25,7 +25,7 @@ export default defineYugiohCardStyle({
     lineHeight: 1.02,
   },
   effect: {
-    fontFamily: 'ygo-en-race',
+    fontFamily: '"Stone Serif Sem SC ITC TT"',
     top: 1527,
     fontSize: 56,
     letterSpacing: 1,

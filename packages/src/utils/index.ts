@@ -57,7 +57,7 @@ export const loadFontBrowser = (fontPath: string): Promise<void> => {
       const fontList = data.map(family => {
         const font = new FontFace(
           family,
-          `url(${fontPath}/${family}.woff2) format('woff2')`,
+          `url(${JSON.stringify(`${fontPath}/${encodeURIComponent(family)}.woff2`)}) format('woff2')`,
           {
             display: 'swap',
           },

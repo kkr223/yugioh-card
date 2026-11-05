@@ -11,6 +11,57 @@ import {
 
 const resourcePath = path.resolve('src/assets/yugioh-card');
 
+test('English cards use the new text fonts while retaining name, flavor and numeric fonts', async () => {
+  const matrix = '"Yu-Gi-Oh! Matrix Book"';
+  const stone = '"Stone Serif Sem SC ITC TT"';
+  const card = new YugiohCard({ resourcePath, skia, data: {
+    language: 'en', cardType: 'effect', name: 'Asdegas', monsterType: 'Dragon/Effect',
+    description: 'Draw 1 card.', pendulumDescription: 'Once per turn: Draw 1 card.',
+    atk: 2000, def: 1000, password: '12345678', package: 'TEST-EN001', scale: 0.1,
+  } });
+  type TextLeaf = { fontFamily: string; fontSize: number; text: string; children: TextLeaf[] };
+  const leaves = card as unknown as Record<string, TextLeaf>;
+  try {
+    await card.whenReady();
+    assert.equal(leaves.nameLeaf.fontFamily, 'ygo-en-name');
+    assert.equal(leaves.nameLeaf.fontSize, 158);
+    assert.equal(leaves.nameLeaf.text, 'Asdegas');
+    assert.equal(leaves.effectLeaf.fontFamily, stone);
+    assert.equal(leaves.descriptionLeaf.fontFamily, matrix);
+    assert.equal(leaves.pendulumDescriptionLeaf.fontFamily, matrix);
+    assert.equal(leaves.atkDefLinkLeaf.children[1].fontFamily, 'ygo-atk-def');
+    assert.equal(leaves.atkDefLinkLeaf.children[2].fontFamily, 'ygo-atk-def');
+    assert.equal(leaves.atkDefLinkLeaf.children[3].fontFamily, 'ygo-link');
+    assert.equal(leaves.passwordLeaf.fontFamily, 'ygo-password');
+    assert.equal(leaves.packageLeaf.fontFamily, 'ygo-password');
+    card.setData({ type: 'spell' });
+    await card.whenReady();
+    assert.equal(leaves.spellTrapLeaf.children[0].fontFamily, stone);
+    assert.equal(leaves.spellTrapLeaf.children[2].fontFamily, stone);
+    assert.equal(leaves.descriptionLeaf.fontFamily, matrix);
+    card.setData({ type: 'monster', cardType: 'normal' });
+    await card.whenReady();
+    assert.equal(leaves.descriptionLeaf.fontFamily, 'ygo-en-italic');
+    card.setData({ type: 'pendulum', pendulumType: 'normal-pendulum' });
+    await card.whenReady();
+    assert.equal(leaves.descriptionLeaf.fontFamily, 'ygo-en-italic');
+    assert.equal(leaves.pendulumDescriptionLeaf.fontFamily, matrix);
+    card.setData({ pendulumType: 'effect-pendulum' });
+    await card.whenReady();
+    assert.equal(leaves.descriptionLeaf.fontFamily, matrix);
+    card.setData({ font: 'custom1' });
+    await card.whenReady();
+    assert.equal(leaves.nameLeaf.fontFamily, 'custom1');
+    assert.equal(leaves.descriptionLeaf.fontFamily, 'custom1');
+    card.setData({ font: '', language: 'sc' });
+    await card.whenReady();
+    assert.equal(leaves.nameLeaf.fontFamily, 'ygo-sc');
+    assert.equal(leaves.descriptionLeaf.fontFamily, 'ygo-sc');
+  } finally {
+    card.destroy();
+  }
+});
+
 test('star layout supports alignment, independent styles and model defaults', async () => {
   const card = new YugiohCard({ resourcePath, skia, data: { level: 8, rank: 4, scale: 0.1 } });
   type StarGroup = { visible: boolean; children: Array<{ visible: boolean; x: number; width: number; url: string }> };
