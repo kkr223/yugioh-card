@@ -224,6 +224,9 @@ export class Card<TData extends object = Record<string, unknown>> {
       return;
     }
     this.destroyed = true;
+    // Leafer 2.2 destroys its watcher before removing sorted children.
+    // Clear children while the watcher is alive so destruction finishes cleanly.
+    this.leafer?.clear?.();
     this.leafer?.destroy();
   }
 }

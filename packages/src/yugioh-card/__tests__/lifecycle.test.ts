@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { Rect } from 'leafer-unified';
@@ -657,7 +658,7 @@ test('renders pser2 through an adjustable grayscale rarity mask', async () => {
   assert.equal(internals.rarityArtworkMaskLeaf.x, 94);
   assert.equal(internals.rarityArtworkMaskLeaf.y, 364);
   assert.equal(internals.rarityArtworkMaskLeaf.width, 1205);
-  assert.equal(internals.rarityArtworkMaskLeaf.height, 1205);
+  assert.equal(internals.rarityArtworkMaskLeaf.height, 1147);
   assert.equal(internals.rarityEffectBoxMaskLeaf.visible, true);
   assert.equal(internals.rarityEffectBoxMaskLeaf.x, 93);
   assert.equal(internals.rarityEffectBoxMaskLeaf.y, 1517);
@@ -893,4 +894,113 @@ test('pendulum cards compose separate art and effect frame resources', async () 
   assert.equal(internals.maskLeaf.height, 914);
   assert.equal(internals.pendulumEffectMaskLeaf.visible, true);
   card.destroy();
+});
+
+test('pendulum artwork stops at the divider bar without bleeding into the monster effect box', async () => {
+  const artworkCanvas = new skia.Canvas(64, 64);
+  const artworkContext = artworkCanvas.getContext('2d');
+  artworkContext.fillStyle = '#ff0000';
+  artworkContext.fillRect(0, 0, 64, 64);
+  const artworkDataUrl = await artworkCanvas.toDataURL('png');
+
+  const withoutArtwork = new YugiohCard({
+    resourcePath,
+    skia,
+    data: { type: 'pendulum', pendulumType: 'effect-pendulum', scale: 0.5 },
+  });
+  const withArtwork = new YugiohCard({
+    resourcePath,
+    skia,
+    data: { type: 'pendulum', pendulumType: 'effect-pendulum', image: artworkDataUrl, scale: 0.5 },
+  });
+
+  async function sampleRgb(card: YugiohCard, cardX: number, cardY: number) {
+    const exported = await card.export('png', { density: 1 }) as { data: string };
+    const image = await skia.loadImage(exported.data);
+    const canvas = new skia.Canvas(image.width, image.height);
+    const context = canvas.getContext('2d');
+    context.drawImage(image, 0, 0);
+    const x = Math.floor(cardX * image.width / 1394);
+    const y = Math.floor(cardY * image.height / 2031);
+    return [...context.getImageData(x, y, 1, 1).data.slice(0, 3)];
+  }
+
+  try {
+    await Promise.all([withoutArtwork.whenReady(), withArtwork.whenReady()]);
+    const internals = withArtwork as unknown as {
+      imageLeaf: { x?: number; y?: number; width?: number; height?: number };
+    };
+    assert.equal(internals.imageLeaf.x, 94);
+    assert.equal(internals.imageLeaf.y, 364);
+    assert.equal(internals.imageLeaf.width, 1205);
+    assert.equal(internals.imageLeaf.height, 1147);
+
+    // Artwork is solid red in the art window and tints the semi-transparent pendulum box
+    // (red over white lowers G/B compared to white card base).
+    assert.deepEqual(await sampleRgb(withArtwork, 700, 600), [255, 0, 0]);
+    const pendulumNoArt = await sampleRgb(withoutArtwork, 700, 1380);
+    const pendulumWithArt = await sampleRgb(withArtwork, 700, 1380);
+    assert.ok(pendulumWithArt[1] < pendulumNoArt[1] - 10);
+    assert.ok(pendulumWithArt[2] < pendulumNoArt[2] - 10);
+
+    // Below the divider bar (1505..1517), the monster effect box must not show any artwork bleed.
+    for (const cardY of [1535, 1560, 1700]) {
+      assert.deepEqual(
+        await sampleRgb(withArtwork, 700, cardY),
+        await sampleRgb(withoutArtwork, 700, cardY),
+      );
+    }
+  } finally {
+    withoutArtwork.destroy();
+    withArtwork.destroy();
+  }
+});
+
+test('resolves TCG 2020 copyright variants to existing black and white SVG assets', async () => {
+  const card = new YugiohCard({
+    resourcePath,
+    skia,
+    data: { type: 'monster', cardType: 'effect', scale: 0.1 },
+  });
+  const internals = card as unknown as { copyrightLeaf: { url?: string } };
+  try {
+    for (const copyright of ['en-2020', 'en-2020-1st', 'en-2020-limited']) {
+      for (const [cardType, color] of [['effect', 'black'], ['xyz', 'white']] as const) {
+        card.setData({ cardType, copyright });
+        await card.whenReady();
+        const url = String(internals.copyrightLeaf.url);
+        assert.match(url, new RegExp(`copyright/copyright-${copyright}-${color}\\.svg$`));
+        assert.equal(fs.existsSync(url), true);
+      }
+    }
+  } finally {
+    card.destroy();
+  }
+});
+
+test('destroy clears Leafer children before tearing down the Leafer instance', async () => {
+  const card = new YugiohCard({
+    resourcePath,
+    skia,
+    data: { name: 'Destroy order', scale: 0.1 },
+  });
+  await card.whenReady();
+  const calls: string[] = [];
+  const leafer = card.leafer as unknown as {
+    clear: () => void;
+    destroy: () => void;
+  };
+  const originalClear = leafer.clear.bind(leafer);
+  const originalDestroy = leafer.destroy.bind(leafer);
+  leafer.clear = () => {
+    calls.push('clear');
+    return originalClear();
+  };
+  leafer.destroy = () => {
+    calls.push('destroy');
+    return originalDestroy();
+  };
+
+  card.destroy();
+  assert.deepEqual(calls, ['clear', 'destroy']);
 });

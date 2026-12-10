@@ -115,11 +115,11 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
-  cardLeaf.value?.leafer.destroy();
+  cardLeaf.value?.destroy();
 });
 
 const changeCard = () => {
-  cardLeaf.value?.leafer.destroy();
+  cardLeaf.value?.destroy();
   let Card;
   switch (form.card) {
     case 'yugioh':

@@ -15,6 +15,9 @@ import { resolveFrameOptions } from './frame-options.ts';
 
 const HR_EFFECT_SOURCE_FRAME = { x: 170, y: 375, width: 1054, height: 1054 };
 const HR_EFFECT_PENDULUM_FRAME = { x: 94, y: 364, width: 1205, height: 900 };
+// Pendulum artwork sits behind the semi-transparent pendulum effect box and must stop
+// inside the opaque pendulum/monster divider bar (cardY 1505..1517; 364 + 1147 = 1511).
+const PENDULUM_ARTWORK_HEIGHT = 1147;
 
 export class LegacyYugiohCardRenderer extends Card {
   cardLeaf = null;
@@ -291,7 +294,7 @@ export class LegacyYugiohCardRenderer extends Card {
 
     this.imageLeaf.set({
       width: this.data.type === 'pendulum' ? 1205 : 1054,
-      height: this.data.type === 'pendulum' ? 1205 : 1054,
+      height: this.data.type === 'pendulum' ? PENDULUM_ARTWORK_HEIGHT : 1054,
       x: this.data.type === 'pendulum' ? 94 : 170,
       y: this.data.type === 'pendulum' ? 364 : 375,
       fill: {
