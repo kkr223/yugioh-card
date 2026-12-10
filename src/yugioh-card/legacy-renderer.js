@@ -23,7 +23,7 @@ var v = {
 	y: 364,
 	width: 1205,
 	height: 900
-}, b = class extends t {
+}, b = 1147, x = class extends t {
 	cardLeaf = null;
 	nameLeaf = null;
 	attributeLeaf = null;
@@ -209,7 +209,7 @@ var v = {
 	drawImage() {
 		this.imageLeaf || (this.imageLeaf = new g(), this.listenImageStatus(this.imageLeaf), this.leafer.add(this.imageLeaf)), this.imageLeaf.set({
 			width: this.data.type === "pendulum" ? 1205 : 1054,
-			height: this.data.type === "pendulum" ? 1205 : 1054,
+			height: this.data.type === "pendulum" ? b : 1054,
 			x: this.data.type === "pendulum" ? 94 : 170,
 			y: this.data.type === "pendulum" ? 364 : 375,
 			fill: {
@@ -723,4 +723,4 @@ var v = {
 	}
 };
 //#endregion
-export { b as LegacyYugiohCardRenderer };
+export { x as LegacyYugiohCardRenderer };

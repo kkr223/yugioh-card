@@ -112,7 +112,7 @@ var m = class {
 		return i;
 	}
 	destroy() {
-		this.destroyed || (this.destroyed = !0, this.leafer?.destroy());
+		this.destroyed || (this.destroyed = !0, this.leafer?.clear?.(), this.leafer?.destroy());
 	}
 };
 //#endregion
