@@ -47,7 +47,7 @@
 
 通过 GitHub 预编译标签安装，无需本地构建：
 
-`pnpm add github:kkr223/yugioh-card#package-v2.1.0 leafer leafer-unified`
+`pnpm add github:kkr223/yugioh-card#package-v2.1.1 leafer leafer-unified`
 
 ### 仓库开发
 

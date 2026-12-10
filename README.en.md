@@ -47,7 +47,7 @@ Requirements: Node.js 22+ and pnpm.
 
 Install the prebuilt package from its GitHub tag, without a local build:
 
-`pnpm add github:kkr223/yugioh-card#package-v2.1.0 leafer leafer-unified`
+`pnpm add github:kkr223/yugioh-card#package-v2.1.1 leafer leafer-unified`
 
 ### Workspace Development
 
